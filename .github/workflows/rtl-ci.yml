@@ -8,7 +8,7 @@ on:
 
 jobs:
   rtl-verification:
-    name: Icarus Verilog Unit/System Testbenches & Assembler Verification
+    name: Golden ISA vs Icarus Verilog RTL Differential Co-Simulation
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
@@ -19,10 +19,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y iverilog python3
 
-      - name: Verify Two-Pass RISC-32 Assembler & Sample Fibonacci Program
+      - name: Verify Two-Pass RISC-32 Assembler & Golden Reference ISA Simulator
         run: |
           python3 tools/risc32_asm.py --self-test
-          python3 tools/risc32_asm.py programs/fibonacci.asm --verilog
+          python3 tools/risc32_sim.py --verify-suite
+
+      - name: Assemble Benchmark Programs to Hex Images (.mem)
+        run: |
+          python3 tools/risc32_asm.py programs/fibonacci.asm -o build_fib.mem
+          python3 tools/risc32_asm.py programs/shift_add_multiply.asm -o build_mul.mem
 
       - name: Run Baseline 32-Bit ALU Testbench
         run: |
@@ -42,3 +47,14 @@ jobs:
             program_counter_levelup.v CPU_Top_levelup.v tb_CPU_levelup.v
           vvp build_cpu_sys | tee sim_cpu.log
           grep -q "TEST PASSED" sim_cpu.log
+
+      - name: Differential Co-Simulation (Fibonacci F7=13 & Shift-Add Multiply 13x6=78)
+        run: |
+          iverilog -o build_cpu_prog \
+            ALU_levelup.v Accumulator_levelup.v address_mux_levelup.v \
+            controller_levelup.v instruction_reg_levelup.v memory_levelup.v \
+            program_counter_levelup.v CPU_Top_levelup.v tb_CPU_programs.v
+          vvp build_cpu_prog +MEM=build_fib.mem +EXP=13 | tee sim_fib.log
+          grep -q "PROGRAM TEST PASSED" sim_fib.log
+          vvp build_cpu_prog +MEM=build_mul.mem +EXP=78 | tee sim_mul.log
+          grep -q "PROGRAM TEST PASSED" sim_mul.log

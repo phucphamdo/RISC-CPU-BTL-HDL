@@ -121,28 +121,36 @@ RISC-CPU-BTL-HDL/
 ├── CPU_Top.v / CPU_Top_levelup.v                 # Top-level 32-bit RISC CPU integration
 ├── clk_1hz_levelup.v & FPGA_Top_levelup.v        # 125 MHz clock divider & Xilinx Artix-7 FPGA I/O wrapper
 ├── tb_ALU_levelup_regression.v                   # Self-checking 15-opcode ALU regression testbench
+├── tb_CPU_programs.v                             # Parameterized end-to-end program RTL testbench (+MEM, +EXP)
 ├── *_tb.v / tb_*.v                               # Unit & system-level Verilog verification testbenches
 ├── tools/risc32_asm.py                           # Two-pass RISC-32 Assembler & Disassembler (.asm -> .mem / Verilog)
-├── programs/fibonacci.asm                        # Iterative Fibonacci sequence benchmark program
+├── tools/risc32_sim.py                           # Golden Reference Python ISA Simulator (15-opcode bit-exact model)
+├── programs/fibonacci.asm                        # Iterative Fibonacci benchmark program (F_7 = 13)
+├── programs/shift_add_multiply.asm               # Shift-and-add software multiplication benchmark (13 x 6 = 78)
 ├── constraints/arty_z7_20.xdc                    # Xilinx Vivado 125 MHz clock & I/O constraints (Arty Z7-20)
-├── .github/workflows/rtl-ci.yml                  # Automated Icarus Verilog RTL & Assembler CI pipeline
+├── .github/workflows/rtl-ci.yml                  # Golden ISA vs Icarus Verilog RTL differential co-simulation CI
+├── LICENSE                                       # MIT License
 └── btl/                                          # LaTeX technical report (main.tex) & Vivado RTL/STA captures
 ```
 
 ---
 
-## Two-Pass Assembler & Behavioral RTL Simulation
+## Two-Pass Assembler, Golden ISA Simulator & RTL Co-Simulation
 
-### 1. Assemble Symbolic Programs (`tools/risc32_asm.py`)
+### 1. Assemble & Simulate in Python (`tools/risc32_asm.py` & `tools/risc32_sim.py`)
 ```bash
-# Run built-in binary verification against tb_CPU_levelup.v
+# Verify two-pass assembler binary encoding against tb_CPU_levelup.v
 python3 tools/risc32_asm.py --self-test
 
-# Assemble Fibonacci program to Verilog RAM initialization & $readmemh hex image
+# Execute Golden Reference ISA Simulator suite (Fibonacci F_7=13 & Shift-Add Multiply 13x6=78)
+python3 tools/risc32_sim.py --verify-suite
+
+# Assemble programs to $readmemh hex images for Verilog differential co-simulation
 python3 tools/risc32_asm.py programs/fibonacci.asm -o build_fib.mem --verilog
+python3 tools/risc32_asm.py programs/shift_add_multiply.asm -o build_mul.mem
 ```
 
-### 2. Run Behavioral Simulation (`Icarus Verilog` or `Xilinx Vivado`)
+### 2. Differential Golden-vs-RTL Co-Simulation (`Icarus Verilog` or `Xilinx Vivado`)
 ```bash
 # Run exhaustive 15-opcode self-checking ALU regression
 iverilog -o sim_alu_reg ALU_levelup.v tb_ALU_levelup_regression.v && vvp sim_alu_reg
@@ -153,7 +161,21 @@ iverilog -o sim_cpu_levelup \
   controller_levelup.v instruction_reg_levelup.v memory_levelup.v \
   program_counter_levelup.v CPU_Top_levelup.v tb_CPU_levelup.v
 vvp sim_cpu_levelup
+
+# Run parameterized end-to-end programs directly on RTL CPU (bit-exact vs Python Golden Model)
+iverilog -o sim_cpu_prog \
+  ALU_levelup.v Accumulator_levelup.v address_mux_levelup.v \
+  controller_levelup.v instruction_reg_levelup.v memory_levelup.v \
+  program_counter_levelup.v CPU_Top_levelup.v tb_CPU_programs.v
+vvp sim_cpu_prog +MEM=build_fib.mem +EXP=13
+vvp sim_cpu_prog +MEM=build_mul.mem +EXP=78
 ```
+
+---
+
+## License
+
+Released under the [MIT License](./LICENSE). Copyright (c) 2026 Phạm Đỗ Hồng Phúc.
 
 ---
 
