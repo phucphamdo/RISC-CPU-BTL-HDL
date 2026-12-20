@@ -1,5 +1,6 @@
 # 32-Bit Accumulator-Based RISC Microprocessor & 15-Opcode ALU in Verilog HDL (Xilinx Artix-7 FPGA)
 
+[![RTL CI](https://github.com/phucphamdo/RISC-CPU-BTL-HDL/actions/workflows/rtl-ci.yml/badge.svg)](https://github.com/phucphamdo/RISC-CPU-BTL-HDL/actions/workflows/rtl-ci.yml)
 [![HDL](https://img.shields.io/badge/RTL_Design-Verilog_HDL_(IEEE_1364)-0284C7?style=flat-square)](./CPU_Top_levelup.v)
 [![EDA](https://img.shields.io/badge/Synthesis_%26_STA-Xilinx_Vivado_(Artix--7_%2F_Arty_Z7)-B91C1C?style=flat-square)](./FPGA_Top_levelup.v)
 [![Timing](https://img.shields.io/badge/Static_Timing-TNS_0.000_ns_(Zero_Violations)-059669?style=flat-square)](./btl/timing.png)
@@ -115,20 +116,34 @@ RISC-CPU-BTL-HDL/
 ├── memory.v / memory_levelup.v                   # Synchronous 32-bit bidirectional RAM
 ├── CPU_Top.v / CPU_Top_levelup.v                 # Top-level 32-bit RISC CPU integration
 ├── clk_1hz_levelup.v & FPGA_Top_levelup.v        # 125 MHz clock divider & Xilinx Artix-7 FPGA I/O wrapper
+├── tb_ALU_levelup_regression.v                   # Self-checking 15-opcode ALU regression testbench
 ├── *_tb.v / tb_*.v                               # Unit & system-level Verilog verification testbenches
+├── tools/risc32_asm.py                           # Two-pass RISC-32 Assembler & Disassembler (.asm -> .mem / Verilog)
+├── programs/fibonacci.asm                        # Iterative Fibonacci sequence benchmark program
+├── constraints/arty_z7_20.xdc                    # Xilinx Vivado 125 MHz clock & I/O constraints (Arty Z7-20)
+├── .github/workflows/rtl-ci.yml                  # Automated Icarus Verilog RTL & Assembler CI pipeline
 └── btl/                                          # LaTeX technical report (main.tex) & Vivado RTL/STA captures
 ```
 
 ---
 
-## Running Behavioral Simulation
+## Two-Pass Assembler & Behavioral RTL Simulation
 
-### Using Xilinx Vivado (`xvlog` / `xelab` / `xsim`) or Icarus Verilog (`iverilog`)
+### 1. Assemble Symbolic Programs (`tools/risc32_asm.py`)
 ```bash
-# 1. Verify the 32-bit ALU unit testbench
-iverilog -o sim_alu ALU.v ALU_tb.v && vvp sim_alu
+# Run built-in binary verification against tb_CPU_levelup.v
+python3 tools/risc32_asm.py --self-test
 
-# 2. Verify the Extended 15-Instruction 32-bit RISC CPU system testbench
+# Assemble Fibonacci program to Verilog RAM initialization & $readmemh hex image
+python3 tools/risc32_asm.py programs/fibonacci.asm -o build_fib.mem --verilog
+```
+
+### 2. Run Behavioral Simulation (`Icarus Verilog` or `Xilinx Vivado`)
+```bash
+# Run exhaustive 15-opcode self-checking ALU regression
+iverilog -o sim_alu_reg ALU_levelup.v tb_ALU_levelup_regression.v && vvp sim_alu_reg
+
+# Run full Extended 15-Instruction 32-bit RISC CPU system testbench
 iverilog -o sim_cpu_levelup \
   ALU_levelup.v Accumulator_levelup.v address_mux_levelup.v \
   controller_levelup.v instruction_reg_levelup.v memory_levelup.v \

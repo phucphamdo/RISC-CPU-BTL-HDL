@@ -1,0 +1,44 @@
+name: Verilog RTL Simulation & RISC-32 Assembler CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  rtl-verification:
+    name: Icarus Verilog Unit/System Testbenches & Assembler Verification
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Icarus Verilog & Python 3
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog python3
+
+      - name: Verify Two-Pass RISC-32 Assembler & Sample Fibonacci Program
+        run: |
+          python3 tools/risc32_asm.py --self-test
+          python3 tools/risc32_asm.py programs/fibonacci.asm --verilog
+
+      - name: Run Baseline 32-Bit ALU Testbench
+        run: |
+          iverilog -o build_alu_tb ALU.v ALU_tb.v
+          vvp build_alu_tb
+
+      - name: Run Extended 15-Opcode ALU Self-Checking Regression
+        run: |
+          iverilog -o build_alu_reg ALU_levelup.v tb_ALU_levelup_regression.v
+          vvp build_alu_reg
+
+      - name: Run Full Extended 32-Bit RISC CPU System Testbench
+        run: |
+          iverilog -o build_cpu_sys \
+            ALU_levelup.v Accumulator_levelup.v address_mux_levelup.v \
+            controller_levelup.v instruction_reg_levelup.v memory_levelup.v \
+            program_counter_levelup.v CPU_Top_levelup.v tb_CPU_levelup.v
+          vvp build_cpu_sys | tee sim_cpu.log
+          grep -q "TEST PASSED" sim_cpu.log
