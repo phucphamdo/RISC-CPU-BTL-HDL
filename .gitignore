@@ -1,1 +1,8 @@
 btl/build/
+__pycache__/
+*.py[cod]
+build_*.mem
+build_*
+sim_*
+*.vcd
+*.log
