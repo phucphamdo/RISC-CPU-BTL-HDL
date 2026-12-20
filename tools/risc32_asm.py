@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """
-Two-Pass Assembler & Disassembler for 32-Bit Accumulator RISC CPU (Extended 4-Bit ISA)
-======================================================================================
-Translates symbolic assembly (.asm) into 32-bit machine code ([31:28] Opcode | [27:0] Addr)
-compatible with Verilog $readmemh (.mem) and testbench RAM initialization snippets.
+Small two-pass assembler for the extended 15-instruction CPU.
+Turns .asm into 32-bit words ([31:28] opcode | [27:0] address) that
+$readmemh can load into the RAM.
 """
 
 import argparse

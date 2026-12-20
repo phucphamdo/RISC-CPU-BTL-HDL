@@ -1,4 +1,4 @@
-name: Verilog RTL Simulation & RISC-32 Assembler CI
+name: CI
 
 on:
   push:
@@ -7,39 +7,31 @@ on:
     branches: [ main ]
 
 jobs:
-  rtl-verification:
-    name: Golden ISA vs Icarus Verilog RTL Differential Co-Simulation
+  simulate:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Install Icarus Verilog & Python 3
+      - name: Install iverilog and python
         run: |
           sudo apt-get update
           sudo apt-get install -y iverilog python3
 
-      - name: Verify Two-Pass RISC-32 Assembler & Golden Reference ISA Simulator
+      - name: Python assembler and ISA model
         run: |
           python3 tools/risc32_asm.py --self-test
           python3 tools/risc32_sim.py --verify-suite
-
-      - name: Assemble Benchmark Programs to Hex Images (.mem)
-        run: |
           python3 tools/risc32_asm.py programs/fibonacci.asm -o build_fib.mem
           python3 tools/risc32_asm.py programs/shift_add_multiply.asm -o build_mul.mem
 
-      - name: Run Baseline 32-Bit ALU Testbench
+      - name: ALU testbenches
         run: |
           iverilog -o build_alu_tb ALU.v ALU_tb.v
           vvp build_alu_tb
-
-      - name: Run Extended 15-Opcode ALU Self-Checking Regression
-        run: |
           iverilog -o build_alu_reg ALU_levelup.v tb_ALU_levelup_regression.v
           vvp build_alu_reg
 
-      - name: Run Full Extended 32-Bit RISC CPU System Testbench
+      - name: CPU testbench
         run: |
           iverilog -o build_cpu_sys \
             ALU_levelup.v Accumulator_levelup.v address_mux_levelup.v \
@@ -48,7 +40,7 @@ jobs:
           vvp build_cpu_sys | tee sim_cpu.log
           grep -q "TEST PASSED" sim_cpu.log
 
-      - name: Differential Co-Simulation (Fibonacci F7=13 & Shift-Add Multiply 13x6=78)
+      - name: Programs on the RTL (compare with Python model)
         run: |
           iverilog -o build_cpu_prog \
             ALU_levelup.v Accumulator_levelup.v address_mux_levelup.v \
@@ -59,7 +51,7 @@ jobs:
           vvp build_cpu_prog +MEM=build_mul.mem +EXP=78 | tee sim_mul.log
           grep -q "PROGRAM TEST PASSED" sim_mul.log
 
-      - name: Run Single-Clock-Domain FPGA Clock-Enable Wrapper & Unary rd Guard Test
+      - name: FPGA wrapper (clock enable)
         run: |
           iverilog -o build_fpga_ce \
             ALU_levelup.v Accumulator_levelup.v address_mux_levelup.v \

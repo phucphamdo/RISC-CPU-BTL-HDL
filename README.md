@@ -1,197 +1,86 @@
-# 32-Bit Accumulator-Based RISC Microprocessor & 15-Opcode ALU in Verilog HDL (Xilinx Artix-7 FPGA)
+# RISC-CPU-BTL-HDL
 
-[![RTL CI](https://github.com/phucphamdo/RISC-CPU-BTL-HDL/actions/workflows/rtl-ci.yml/badge.svg)](https://github.com/phucphamdo/RISC-CPU-BTL-HDL/actions/workflows/rtl-ci.yml)
-[![HDL](https://img.shields.io/badge/RTL_Design-Verilog_HDL_(IEEE_1364)-0284C7?style=flat-square)](./CPU_Top_levelup.v)
-[![EDA](https://img.shields.io/badge/Synthesis_%26_STA-Xilinx_Vivado_(Artix--7_%2F_Arty_Z7)-B91C1C?style=flat-square)](./FPGA_Top_levelup.v)
-[![Timing](https://img.shields.io/badge/Static_Timing-TNS_0.000_ns_(Zero_Violations)-059669?style=flat-square)](./btl/timing.png)
-[![Course](https://img.shields.io/badge/HCMUT_(VNU--HCM)-CO1025_Logic_Design_with_HDL-7C3AED?style=flat-square)](./btl/bia.tex)
+[![CI](https://github.com/phucphamdo/RISC-CPU-BTL-HDL/actions/workflows/rtl-ci.yml/badge.svg)](https://github.com/phucphamdo/RISC-CPU-BTL-HDL/actions/workflows/rtl-ci.yml)
 
-<div align="center">
-  <img src="./assets/alu-pipeline-anim.svg" width="100%" alt="Live 32-Bit RISC Datapath & 15-Opcode ALU Execution Visualizer" />
-</div>
+A 32-bit accumulator-based CPU written in Verilog for the course CO1025 (Logic Design with HDL) at HCMUT, group 9, class L01, instructor Huỳnh Phúc Nghị. There are two versions: a basic one with 8 instructions, and an extended "levelup" version with 15 instructions that I also synthesized for an Arty Z7-20 board.
 
-## Abstract
+I did the ALU, the accumulator, the unit testbenches for them, the extended version, and the report. Trần Tiến Thành did the control unit (FSM) and top-level integration; Võ Lê Phúc Thịnh did memory, program counter, address mux and instruction register.
 
-This repository presents the **Register-Transfer Level (RTL) design, modular testbench verification, Static Timing Analysis (STA), and Xilinx Artix-7 FPGA synthesis** of a **32-bit accumulator-based Reduced Instruction Set Computer (RISC) microprocessor** implemented in **Verilog HDL** at the **Faculty of Computer Science and Engineering, Ho Chi Minh City University of Technology (HCMUT – VNU-HCM)**.
+## Architecture
 
-The project delivers two complete microarchitectural generations:
-1. **Baseline 32-Bit RISC Core (`CPU_Top.v`, `ALU.v`, `controller.v`):** Implements an 8-instruction 3-bit opcode ISA (`[31:29]` Opcode + `[28:0]` Memory Address) over a shared 32-bit tri-state bidirectional data bus orchestrated by a deterministic **8-cycle hardwired Finite State Machine (FSM)** control unit.
-2. **Extended "Level-Up" FPGA Core (`CPU_Top_levelup.v`, `ALU_levelup.v`, `FPGA_Top_levelup.v`):** Expands the Instruction Set Architecture to a **4-bit opcode (`[31:28]`, 15 instructions)** with arithmetic/bitwise unary and binary extensions (`SUB`, `SHL`, `SHR`, `OR`, `NOT`, `INC`, `DEC`), a parameterized single-cycle synchronous **Clock Enable (`ce_1hz`)** prescaler (`clk_1hz_levelup.v`) keeping the entire CPU on the global `125 MHz` clock tree (`BUFG`, zero derived fabric clocks), and physical LED/button I/O wrappers targeting the **Xilinx Artix-7 (`Arty Z7-20`)** FPGA board.
+One 32-bit bus shared by RAM, instruction register and accumulator (tri-state). Each instruction takes 8 clock cycles driven by a hardwired FSM: address, fetch, load IR, idle, decode, operand fetch, ALU, store.
 
----
+Instruction word: `[31:28]` opcode, `[27:0]` address.
 
-## Microarchitecture & Datapath Topology
+| Opcode | Op | What it does |
+| :-- | :-- | :-- |
+| 0000 | HLT | stop |
+| 0001 | SKZ | skip next instruction if ACC == 0 |
+| 0010 | ADD | ACC = ACC + MEM[addr] |
+| 0011 | AND | ACC = ACC & MEM[addr] |
+| 0100 | XOR | ACC = ACC ^ MEM[addr] |
+| 0101 | LDA | ACC = MEM[addr] |
+| 0110 | STO | MEM[addr] = ACC |
+| 0111 | JMP | PC = addr |
+| 1000 | SUB | ACC = ACC - MEM[addr] |
+| 1001 | SHL | ACC = ACC << 1 |
+| 1010 | SHR | ACC = ACC >> 1 |
+| 1011 | OR | ACC = ACC \| MEM[addr] |
+| 1100 | NOT | ACC = ~ACC |
+| 1101 | INC | ACC = ACC + 1 |
+| 1110 | DEC | ACC = ACC - 1 |
 
-```mermaid
-flowchart LR
-    CLK["125 MHz Global Clock (BUFG)<br/>sys_clk + ce_1hz pulse"] --> CU["8-State Hardwired<br/>FSM Controller"]
-    PC["Program Counter<br/>(32-bit PC)"] -- "pc_out" --> MUX["Address Mux<br/>(sel)"]
-    IR["Instruction Register<br/>opcode[3:0] | addr[27:0]"] -- "ir_addr" --> MUX
-    MUX -- "addr_mem" --> RAM["Synchronous RAM<br/>(0.5 BRAM Tile)"]
-    RAM <-- "32-bit Shared Tri-State Bus (bus_data)" --> IR
-    IR -- "opcode[3:0]" --> CU
-    IR -- "opcode[3:0]" --> ALU["32-Bit Combinational<br/>15-Op ALU"]
-    RAM -- "inB (bus_data)" --> ALU
-    ACC["32-Bit Accumulator<br/>(ld_ac)"] -- "inA (acc_out)" --> ALU
-    ALU -- "alu_out" --> ACC
-    ALU -- "is_zero" --> CU
-    ACC -- "Tri-State Buffer (data_e)" --> RAM
+The basic version (`CPU_Top.v`, `ALU.v`, `controller.v`) uses a 3-bit opcode and the first 8 instructions.
+
+## Files
+
+```
+ALU*.v, Accumulator*.v, controller*.v, ...   CPU modules (plain = basic, *_levelup = extended)
+CPU_Top_levelup.v                            extended CPU top
+clk_1hz_levelup.v, FPGA_Top_levelup.v        FPGA wrapper: slow clock enable + LEDs
+tb_*.v, *_tb.v                               testbenches
+tools/risc32_asm.py                          small assembler (.asm -> .mem)
+tools/risc32_sim.py                          Python model of the ISA, used to cross-check the RTL
+programs/                                    fibonacci.asm, shift_add_multiply.asm
+constraints/arty_z7_20.xdc                   clock/pin constraints
+btl/                                         LaTeX report and Vivado screenshots
 ```
 
-### Synthesized Xilinx Vivado RTL Schematics
+## Run the simulations
 
-| Full Extended 32-Bit RISC CPU RTL Schematic (`CPU_Top_levelup`) | 32-Bit Combinational ALU RTL Schematic (`ALU`) |
-| :---: | :---: |
-| ![Extended RISC CPU RTL Schematic](./btl/sodo.png) | ![32-Bit ALU RTL Schematic](./btl/machALU.png) |
+Needs Icarus Verilog and Python 3.
 
----
-
-## Instruction Set Architecture (ISA) & 32-Bit ALU Specification
-
-Instruction words are 32 bits wide:
-- **Baseline Core (`ALU.v`):** `[31:29]` 3-bit Opcode · `[28:0]` 29-bit Direct Address (8 instructions).
-- **Extended Core (`ALU_levelup.v`):** `[31:28]` 4-bit Opcode · `[27:0]` 28-bit Direct Address (15 instructions). Zero flag is evaluated combinatorially from the Accumulator (`is_zero = (inA == 32'b0)`).
-
-| Opcode (`4-bit`) | Mnemonic | Category | RTL Micro-Operation | Memory Read (`rd`) |
-| :---: | :---: | :--- | :--- | :---: |
-| `4'b0000` | **`HLT`** | Control | `halt <= 1'b1` (Freeze execution) | No |
-| `4'b0001` | **`SKZ`** | Branch | `if (is_zero) PC <= PC + 1` (Skip next instruction if `ACC == 0`) | No |
-| `4'b0010` | **`ADD`** | Arithmetic | `ACC <= ACC + MEM[addr]` | Yes |
-| `4'b0011` | **`AND`** | Bitwise | `ACC <= ACC & MEM[addr]` | Yes |
-| `4'b0100` | **`XOR`** | Bitwise | `ACC <= ACC ^ MEM[addr]` | Yes |
-| `4'b0101` | **`LDA`** | Data Transfer | `ACC <= MEM[addr]` | Yes |
-| `4'b0110` | **`STO`** | Data Transfer | `MEM[addr] <= ACC` (`data_e = 1`, `wr = 1`) | No |
-| `4'b0111` | **`JMP`** | Branch | `PC <= {4'b0000, addr}` (`ld_pc = 1`) | No |
-| `4'b1000` | **`SUB`** *(Ext)* | Arithmetic | `ACC <= ACC - MEM[addr]` | Yes |
-| `4'b1001` | **`SHL`** *(Ext)* | Shift | `ACC <= ACC << 1` (1-bit logical left shift) | No |
-| `4'b1010` | **`SHR`** *(Ext)* | Shift | `ACC <= ACC >> 1` (1-bit logical right shift) | No |
-| `4'b1011` | **`OR`** *(Ext)* | Bitwise | `ACC <= ACC \| MEM[addr]` | Yes |
-| `4'b1100` | **`NOT`** *(Ext)* | Bitwise Unary | `ACC <= ~ACC` (Bitwise one's complement) | No |
-| `4'b1101` | **`INC`** *(Ext)* | Arithmetic Unary | `ACC <= ACC + 32'd1` | No |
-| `4'b1110` | **`DEC`** *(Ext)* | Arithmetic Unary | `ACC <= ACC - 32'd1` | No |
-
-### 8-Cycle Hardwired Control Unit FSM (`controller.v` / `controller_levelup.v`)
-
-Each instruction executes deterministically across 8 synchronous clock phases:
-`0: INST_ADDR` $\rightarrow$ `1: INST_FETCH` $\rightarrow$ `2: INST_LOAD` $\rightarrow$ `3: IDLE` $\rightarrow$ `4: OP_ADDR` $\rightarrow$ `5: OP_FETCH` $\rightarrow$ `6: ALU_OP` $\rightarrow$ `7: STORE`, driving 9 control signals (`sel`, `rd`, `ld_ir`, `halt`, `inc_pc`, `ld_ac`, `ld_pc`, `wr`, `data_e`) without bus contention (`bus_data = data_e ? acc_out : 32'bz`).
-
----
-
-## Functional Verification & Simulation Waveforms
-
-Every datapath block is verified individually via dedicated self-checking Verilog testbenches (`ALU_tb.v`, `Accumulator_tb.v`, `controller_tb.v`, `tb_Instruction_Register.v`, `tb_address_mux.v`, `tb_memory.v`, `tb_program_counter.v`) prior to full-system integration (`tb_CPU_System.v`, `tb_CPU_levelup.v`).
-
-| 32-Bit ALU Behavioral Waveform (`ALU_tb.v`) | Full Extended CPU Program Execution (`tb_CPU_levelup.v`) |
-| :---: | :---: |
-| ![ALU Simulation Waveform](./btl/waveALU.png) | ![Extended CPU System Waveform](./btl/wave.png) |
-
-**System Verification Trace (`tb_CPU_levelup.v`):**
-Executes `LDA 10 (15)` $\rightarrow$ `ADD 11 (+5 = 20)` $\rightarrow$ `SHL (<<1 = 40)` $\rightarrow$ `SUB 12 (-10 = 30)` $\rightarrow$ `STO 13 (MEM[13] <= 30)` $\rightarrow$ `HLT`, confirming tri-state write-back (`RAM[13] == 30`) and `acc_val == 30` (`TEST PASSED`).
-
----
-
-## Post-Synthesis FPGA PPA Metrics (Xilinx Vivado — Artix-7)
-
-| Metric | Baseline Core (`3-bit` ISA) | Extended Core (`4-bit` ISA) | Architectural Analysis |
-| :--- | :---: | :---: | :--- |
-| **Slice LUTs** | `130` | `232` | Expanded 4-bit instruction decoding (`IR` + `CU`) & 15-op datapath |
-| **Slice Registers (FFs)** | `54` | `55` | Compact sequential footprint (`ACC`: 32 FFs, `IR`: 12 FFs, `PC`: 8 FFs, `CU`: 3 FFs) |
-| **Block RAM Tiles** | `0.5` | `0.5` | Synchronous main memory mapped onto Artix-7 dedicated BRAM |
-| **Bonded IOBs** | `3` | `35` | Exposes 32-bit `acc_val` hardware telemetry & FPGA LED/control pins |
-| **Total Negative Slack (TNS)** | **`0.000 ns`** | **`0.000 ns`** | **Zero timing violations** across all `246` static timing endpoints |
-| **Failing Endpoints** | `0 / 211` | `0 / 246` | Meets full synchronous timing closure on Xilinx Artix-7 silicon |
-
-**RTL Refactoring & Verification Notes:**
-- **Single-Clock-Domain FPGA Integration:** Refactored `clk_1hz_levelup.v`, `CPU_Top_levelup.v`, and `FPGA_Top_levelup.v` to emit a single-cycle synchronous Clock Enable (`ce_1hz`) rather than routing a flip-flop-divided clock onto general fabric routing, keeping all sequential elements on the global `125 MHz` clock tree (`tb_FPGA_ce.v`).
-- **Control Unit Read-Enable Fix:** Unified `is_mem_read_op` decoding in `controller_levelup.v` so unary instructions (`SHL`, `SHR`, `NOT`, `INC`, `DEC`) never spuriously assert `rd = 1` during `STORE`, preventing unintended memory bus contention.
-
-> **Engineering Honesty Note (Vivado STA & Power Methodology):** The synthesis utilization (`130`/`232` LUTs, `54`/`55` FFs, `0.5` BRAM), `TNS = 0.000 ns`, and course-report vectorless power figure (`4.901 W`) were generated in Xilinx Vivado using default settings **prior to** applying `constraints/arty_z7_20.xdc` (`create_clock -period 8.000`) and post-route SAIF switching-activity annotation. Accurate dynamic power sign-off and constrained 125 MHz timing closure require re-running Vivado implementation with the XDC file and a real post-route `.saif` activity file.
-
-| Vivado Module Utilization Breakdown | Vivado Static Timing Summary (`TNS = 0.000 ns`) |
-| :---: | :---: |
-| ![Vivado Utilization Report](./btl/til1.png) | ![Vivado Timing Summary](./btl/timing.png) |
-
----
-
-## Repository Structure
-
-```text
-RISC-CPU-BTL-HDL/
-├── ALU.v / ALU_levelup.v                         # Baseline (8-op) & Extended (15-op) 32-bit combinational ALU
-├── Accumulator.v / Accumulator_levelup.v         # 32-bit synchronous Accumulator register
-├── controller.v / controller_levelup.v           # 8-state hardwired FSM Control Unit
-├── Instruction_Register.v / instruction_reg_*.v  # Instruction Register & opcode/address decoder
-├── program_counter.v / program_counter_*.v       # Synchronous Program Counter (increment & jump load)
-├── address_mux.v / address_mux_levelup.v         # Fetch/Execute memory address multiplexer
-├── memory.v / memory_levelup.v                   # Synchronous 32-bit bidirectional RAM
-├── CPU_Top.v / CPU_Top_levelup.v                 # Top-level 32-bit RISC CPU integration
-├── clk_1hz_levelup.v & FPGA_Top_levelup.v        # Synchronous ce_1hz pulse generator & Arty Z7-20 FPGA wrapper
-├── tb_ALU_levelup_regression.v                   # Self-checking 15-opcode ALU regression testbench
-├── tb_CPU_programs.v                             # Parameterized end-to-end program RTL testbench (+MEM, +EXP)
-├── tb_FPGA_ce.v                                  # Single-clock-domain Clock Enable & unary rd=0 guard testbench
-├── *_tb.v / tb_*.v                               # Unit & system-level Verilog verification testbenches
-├── tools/risc32_asm.py                           # Two-pass RISC-32 Assembler & Disassembler (.asm -> .mem / Verilog)
-├── tools/risc32_sim.py                           # Golden Reference Python ISA Simulator (15-opcode bit-exact model)
-├── programs/fibonacci.asm                        # Iterative Fibonacci benchmark program (F_7 = 13)
-├── programs/shift_add_multiply.asm               # Shift-and-add software multiplication benchmark (13 x 6 = 78)
-├── constraints/arty_z7_20.xdc                    # Xilinx Vivado 125 MHz clock & I/O constraints (Arty Z7-20)
-├── .github/workflows/rtl-ci.yml                  # Golden ISA vs Icarus Verilog RTL differential co-simulation CI
-├── LICENSE                                       # MIT License
-└── btl/                                          # LaTeX technical report (main.tex) & Vivado RTL/STA captures
-```
-
----
-
-## Two-Pass Assembler, Golden ISA Simulator & RTL Co-Simulation
-
-### 1. Assemble & Simulate in Python (`tools/risc32_asm.py` & `tools/risc32_sim.py`)
 ```bash
-# Verify two-pass assembler binary encoding against tb_CPU_levelup.v
 python3 tools/risc32_asm.py --self-test
-
-# Execute Golden Reference ISA Simulator suite (Fibonacci F_7=13 & Shift-Add Multiply 13x6=78)
 python3 tools/risc32_sim.py --verify-suite
 
-# Assemble programs to $readmemh hex images for Verilog differential co-simulation
-python3 tools/risc32_asm.py programs/fibonacci.asm -o build_fib.mem --verilog
+python3 tools/risc32_asm.py programs/fibonacci.asm -o build_fib.mem
 python3 tools/risc32_asm.py programs/shift_add_multiply.asm -o build_mul.mem
+
+SRC="ALU_levelup.v Accumulator_levelup.v address_mux_levelup.v controller_levelup.v \
+     instruction_reg_levelup.v memory_levelup.v program_counter_levelup.v CPU_Top_levelup.v"
+
+iverilog -o cpu $SRC tb_CPU_programs.v
+vvp cpu +MEM=build_fib.mem +EXP=13     # Fibonacci F7
+vvp cpu +MEM=build_mul.mem +EXP=78     # 13 x 6
 ```
 
-### 2. Differential Golden-vs-RTL Co-Simulation (`Icarus Verilog` or `Xilinx Vivado`)
-```bash
-# Run exhaustive 15-opcode self-checking ALU regression
-iverilog -o sim_alu_reg ALU_levelup.v tb_ALU_levelup_regression.v && vvp sim_alu_reg
+The CI runs the same thing: the Python model and the RTL must give the same accumulator value for both programs.
 
-# Run full Extended 15-Instruction 32-bit RISC CPU system testbench
-iverilog -o sim_cpu_levelup \
-  ALU_levelup.v Accumulator_levelup.v address_mux_levelup.v \
-  controller_levelup.v instruction_reg_levelup.v memory_levelup.v \
-  program_counter_levelup.v CPU_Top_levelup.v tb_CPU_levelup.v
-vvp sim_cpu_levelup
+## FPGA notes
 
-# Run parameterized end-to-end programs directly on RTL CPU (bit-exact vs Python Golden Model)
-iverilog -o sim_cpu_prog \
-  ALU_levelup.v Accumulator_levelup.v address_mux_levelup.v \
-  controller_levelup.v instruction_reg_levelup.v memory_levelup.v \
-  program_counter_levelup.v CPU_Top_levelup.v tb_CPU_programs.v
-vvp sim_cpu_prog +MEM=build_fib.mem +EXP=13
-vvp sim_cpu_prog +MEM=build_mul.mem +EXP=78
-```
+The board clock is 125 MHz, but the CPU should run at about 1 Hz so you can see it on the LEDs. First version divided the clock and fed it to the CPU as a clock. That works in simulation but is bad practice on an FPGA (derived clock in fabric), so now `clk_1hz_levelup` makes a one-cycle enable pulse and the whole design runs on the 125 MHz clock. `tb_FPGA_ce.v` tests that wrapper (with a short divider so it simulates fast).
 
----
+Vivado results for the extended core, from the report: 232 LUTs, 55 FFs, 0.5 BRAM, timing met. Note those runs were done before I added `constraints/arty_z7_20.xdc` with the real 8 ns clock, and the 4.9 W power number in the report is Vivado's default estimate with no switching activity, so I would not trust either. Re-running implementation with the constraints is still on my list.
 
-## License
+Also fixed along the way: the controller used to read RAM during the store phase of INC/DEC/SHL/SHR/NOT; it doesn't any more.
 
-Released under the [MIT License](./LICENSE). Copyright (c) 2026 Phạm Đỗ Hồng Phúc.
+## Report
 
----
+The LaTeX report (Vietnamese) is in `btl/`, with waveforms and Vivado screenshots:
 
-## Authors & RTL Module Ownership
+| ALU waveform | CPU running a small program |
+| :-: | :-: |
+| ![](./btl/waveALU.png) | ![](./btl/wave.png) |
 
-Developed for **CO1025 — Logic Design with HDL** (*Thiết kế Luận lý với HDL*), **Faculty of Computer Science and Engineering, Ho Chi Minh City University of Technology (HCMUT – VNU-HCM)**.
-
-- **Supervising Instructor:** Huỳnh Phúc Nghị
-- **Engineering Team (Group 9 — Class L01):**
-  - **Phạm Đỗ Hồng Phúc** — *RTL Design of 32-bit ALU (`ALU.v`, `ALU_levelup.v`) & Accumulator Register, Extended Level-Up Integration, Unit Testbenches (`ALU_tb.v`, `Accumulator_tb.v`), and LaTeX Technical Report Synthesis*
-  - **Trần Tiến Thành** — *RTL Design of 8-State FSM Control Unit (`controller.v`), Top-Level CPU Integration & System Testbench*
-  - **Võ Lê Phúc Thịnh** — *RTL Design of Synchronous Memory, Program Counter, Address Multiplexer & Instruction Register + Unit Testbenches*
+MIT license.

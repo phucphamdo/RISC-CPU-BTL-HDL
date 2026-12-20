@@ -1,15 +1,8 @@
 #!/usr/bin/env python3
 """
-Golden Reference Instruction Set Architecture (ISA) Simulator for 32-Bit RISC CPU
-==================================================================================
-Bit-exact Python behavioral model of the Extended 4-Bit Opcode (15-Instruction)
-Accumulator-Based RISC Microprocessor matching:
-  - ALU_levelup.v            (32-bit combinational ALU, zero flag from ACC)
-  - controller_levelup.v     (8-cycle hardwired FSM execution semantics)
-  - memory_levelup.v         (256-word x 32-bit synchronous RAM)
-  - program_counter_levelup.v (ld_pc overrides inc_pc on JMP)
-
-Enables differential co-simulation verification against Verilog RTL (tb_CPU_programs.v).
+Python model of the extended CPU (15 instructions). It follows the Verilog
+(ALU_levelup.v, controller_levelup.v, memory_levelup.v, program_counter_levelup.v)
+so its results can be compared with the RTL simulation (tb_CPU_programs.v).
 """
 
 import argparse
