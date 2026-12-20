@@ -1,11 +1,23 @@
-module clk_1hz_levelup (
-    input clk_in, rst,
-    output reg clk_out
+module clk_1hz_levelup #(
+    parameter integer DIV_COUNT = 125_000_000
+) (
+    input clk_in,
+    input rst,
+    output reg ce_out
 );
+    // Single-cycle synchronous clock enable generator (keeps sys_clk on global BUFG)
     reg [26:0] cnt;
+
     always @(posedge clk_in) begin
-        if (rst) begin cnt <= 0; clk_out <= 0; end
-        else if (cnt == 62500000 - 1) begin cnt <= 0; clk_out <= ~clk_out; end
-        else cnt <= cnt + 1;
+        if (rst) begin
+            cnt    <= 27'd0;
+            ce_out <= 1'b0;
+        end else if (cnt == DIV_COUNT - 1) begin
+            cnt    <= 27'd0;
+            ce_out <= 1'b1;
+        end else begin
+            cnt    <= cnt + 27'd1;
+            ce_out <= 1'b0;
+        end
     end
 endmodule

@@ -58,3 +58,13 @@ jobs:
           grep -q "PROGRAM TEST PASSED" sim_fib.log
           vvp build_cpu_prog +MEM=build_mul.mem +EXP=78 | tee sim_mul.log
           grep -q "PROGRAM TEST PASSED" sim_mul.log
+
+      - name: Run Single-Clock-Domain FPGA Clock-Enable Wrapper & Unary rd Guard Test
+        run: |
+          iverilog -o build_fpga_ce \
+            ALU_levelup.v Accumulator_levelup.v address_mux_levelup.v \
+            controller_levelup.v instruction_reg_levelup.v memory_levelup.v \
+            program_counter_levelup.v CPU_Top_levelup.v clk_1hz_levelup.v \
+            FPGA_Top_levelup.v tb_FPGA_ce.v
+          vvp build_fpga_ce | tee sim_fpga_ce.log
+          grep -q "FPGA CE TEST PASSED" sim_fpga_ce.log

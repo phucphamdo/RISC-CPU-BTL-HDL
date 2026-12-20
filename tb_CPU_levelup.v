@@ -11,6 +11,7 @@ module tb_CPU_levelup();
     CPU_Top_levelup uut (
         .clk(clk),
         .rst(rst),
+        .ce(1'b1),
         .halt(halt),
         .acc_val(acc_val)
     );

@@ -16,7 +16,7 @@ This repository presents the **Register-Transfer Level (RTL) design, modular tes
 
 The project delivers two complete microarchitectural generations:
 1. **Baseline 32-Bit RISC Core (`CPU_Top.v`, `ALU.v`, `controller.v`):** Implements an 8-instruction 3-bit opcode ISA (`[31:29]` Opcode + `[28:0]` Memory Address) over a shared 32-bit tri-state bidirectional data bus orchestrated by a deterministic **8-cycle hardwired Finite State Machine (FSM)** control unit.
-2. **Extended "Level-Up" FPGA Core (`CPU_Top_levelup.v`, `ALU_levelup.v`, `FPGA_Top_levelup.v`):** Expands the Instruction Set Architecture to a **4-bit opcode (`[31:28]`, 15 instructions)** with arithmetic/bitwise unary and binary extensions (`SUB`, `SHL`, `SHR`, `OR`, `NOT`, `INC`, `DEC`), a `125 MHz → 1 Hz` hardware prescaler (`clk_1hz_levelup.v`), and physical LED/button I/O wrappers targeting the **Xilinx Artix-7 (`Arty Z7`)** FPGA board.
+2. **Extended "Level-Up" FPGA Core (`CPU_Top_levelup.v`, `ALU_levelup.v`, `FPGA_Top_levelup.v`):** Expands the Instruction Set Architecture to a **4-bit opcode (`[31:28]`, 15 instructions)** with arithmetic/bitwise unary and binary extensions (`SUB`, `SHL`, `SHR`, `OR`, `NOT`, `INC`, `DEC`), a parameterized single-cycle synchronous **Clock Enable (`ce_1hz`)** prescaler (`clk_1hz_levelup.v`) keeping the entire CPU on the global `125 MHz` clock tree (`BUFG`, zero derived fabric clocks), and physical LED/button I/O wrappers targeting the **Xilinx Artix-7 (`Arty Z7-20`)** FPGA board.
 
 ---
 
@@ -24,7 +24,7 @@ The project delivers two complete microarchitectural generations:
 
 ```mermaid
 flowchart LR
-    CLK["125 MHz FPGA Clock<br/>clk_1hz_levelup"] --> CU["8-State Hardwired<br/>FSM Controller"]
+    CLK["125 MHz Global Clock (BUFG)<br/>sys_clk + ce_1hz pulse"] --> CU["8-State Hardwired<br/>FSM Controller"]
     PC["Program Counter<br/>(32-bit PC)"] -- "pc_out" --> MUX["Address Mux<br/>(sel)"]
     IR["Instruction Register<br/>opcode[3:0] | addr[27:0]"] -- "ir_addr" --> MUX
     MUX -- "addr_mem" --> RAM["Synchronous RAM<br/>(0.5 BRAM Tile)"]
@@ -101,6 +101,12 @@ Executes `LDA 10 (15)` $\rightarrow$ `ADD 11 (+5 = 20)` $\rightarrow$ `SHL (<<1 
 | **Total Negative Slack (TNS)** | **`0.000 ns`** | **`0.000 ns`** | **Zero timing violations** across all `246` static timing endpoints |
 | **Failing Endpoints** | `0 / 211` | `0 / 246` | Meets full synchronous timing closure on Xilinx Artix-7 silicon |
 
+**RTL Refactoring & Verification Notes:**
+- **Single-Clock-Domain FPGA Integration:** Refactored `clk_1hz_levelup.v`, `CPU_Top_levelup.v`, and `FPGA_Top_levelup.v` to emit a single-cycle synchronous Clock Enable (`ce_1hz`) rather than routing a flip-flop-divided clock onto general fabric routing, keeping all sequential elements on the global `125 MHz` clock tree (`tb_FPGA_ce.v`).
+- **Control Unit Read-Enable Fix:** Unified `is_mem_read_op` decoding in `controller_levelup.v` so unary instructions (`SHL`, `SHR`, `NOT`, `INC`, `DEC`) never spuriously assert `rd = 1` during `STORE`, preventing unintended memory bus contention.
+
+> **Engineering Honesty Note (Vivado STA & Power Methodology):** The synthesis utilization (`130`/`232` LUTs, `54`/`55` FFs, `0.5` BRAM), `TNS = 0.000 ns`, and course-report vectorless power figure (`4.901 W`) were generated in Xilinx Vivado using default settings **prior to** applying `constraints/arty_z7_20.xdc` (`create_clock -period 8.000`) and post-route SAIF switching-activity annotation. Accurate dynamic power sign-off and constrained 125 MHz timing closure require re-running Vivado implementation with the XDC file and a real post-route `.saif` activity file.
+
 | Vivado Module Utilization Breakdown | Vivado Static Timing Summary (`TNS = 0.000 ns`) |
 | :---: | :---: |
 | ![Vivado Utilization Report](./btl/til1.png) | ![Vivado Timing Summary](./btl/timing.png) |
@@ -119,9 +125,10 @@ RISC-CPU-BTL-HDL/
 ├── address_mux.v / address_mux_levelup.v         # Fetch/Execute memory address multiplexer
 ├── memory.v / memory_levelup.v                   # Synchronous 32-bit bidirectional RAM
 ├── CPU_Top.v / CPU_Top_levelup.v                 # Top-level 32-bit RISC CPU integration
-├── clk_1hz_levelup.v & FPGA_Top_levelup.v        # 125 MHz clock divider & Xilinx Artix-7 FPGA I/O wrapper
+├── clk_1hz_levelup.v & FPGA_Top_levelup.v        # Synchronous ce_1hz pulse generator & Arty Z7-20 FPGA wrapper
 ├── tb_ALU_levelup_regression.v                   # Self-checking 15-opcode ALU regression testbench
 ├── tb_CPU_programs.v                             # Parameterized end-to-end program RTL testbench (+MEM, +EXP)
+├── tb_FPGA_ce.v                                  # Single-clock-domain Clock Enable & unary rd=0 guard testbench
 ├── *_tb.v / tb_*.v                               # Unit & system-level Verilog verification testbenches
 ├── tools/risc32_asm.py                           # Two-pass RISC-32 Assembler & Disassembler (.asm -> .mem / Verilog)
 ├── tools/risc32_sim.py                           # Golden Reference Python ISA Simulator (15-opcode bit-exact model)
