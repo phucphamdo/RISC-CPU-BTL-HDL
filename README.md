@@ -6,6 +6,10 @@
 [![Timing](https://img.shields.io/badge/Static_Timing-TNS_0.000_ns_(Zero_Violations)-059669?style=flat-square)](./btl/timing.png)
 [![Course](https://img.shields.io/badge/HCMUT_(VNU--HCM)-CO1025_Logic_Design_with_HDL-7C3AED?style=flat-square)](./btl/bia.tex)
 
+<div align="center">
+  <img src="./assets/alu-pipeline-anim.svg" width="100%" alt="Live 32-Bit RISC Datapath & 15-Opcode ALU Execution Visualizer" />
+</div>
+
 ## Abstract
 
 This repository presents the **Register-Transfer Level (RTL) design, modular testbench verification, Static Timing Analysis (STA), and Xilinx Artix-7 FPGA synthesis** of a **32-bit accumulator-based Reduced Instruction Set Computer (RISC) microprocessor** implemented in **Verilog HDL** at the **Faculty of Computer Science and Engineering, Ho Chi Minh City University of Technology (HCMUT – VNU-HCM)**.
