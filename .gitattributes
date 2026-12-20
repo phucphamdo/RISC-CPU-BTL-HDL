@@ -1,1 +1,2 @@
-btl/** linguist-documentation
+btl/** linguist-documentation linguist-detectable=false
+*.tex linguist-documentation linguist-detectable=false
